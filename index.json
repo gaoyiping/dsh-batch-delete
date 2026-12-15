@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "title": {
+    "en": "gaoyiping DSH plugins",
+    "zh": "gaoyiping 的 DSH 插件"
+  },
+  "description": {
+    "en": "DeepSeek Harness plugins by gaoyiping.",
+    "zh": "gaoyiping 的 DeepSeek Harness 插件索引。"
+  },
+  "plugins": [
+    {
+      "name": "dsh-batch-delete",
+      "title": {
+        "en": "Batch delete archived sessions",
+        "zh": "批量删除归档会话"
+      },
+      "description": {
+        "en": "Adds a Delete archived action above Settings in the sidebar. It lists archived sessions with checkboxes so you can delete several at once; deletion is permanent and there is no second confirmation. Running sessions are shown as unavailable and are skipped by the Host.",
+        "zh": "在侧栏设置按钮上方增加「批量删除归档」入口，列出所有已归档会话并支持多选删除。运行中的会话会显示为不可选，并由宿主再次跳过；删除不可恢复且没有二次确认。"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkJhdGNoIGRlbGV0ZSBhcmNoaXZlZCBzZXNzaW9ucyI+CiAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNGM2ZWY1IiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj4KICAgIDxwYXRoIGQ9Ik02IDExaDgiIC8+CiAgICA8cGF0aCBkPSJNNiAxOGg4IiAvPgogICAgPHBhdGggZD0iTTYgMjVoOCIgLz4KICA8L2c+CiAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNGM2ZWY1IiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj4KICAgIDxwYXRoIGQ9Ik0xNyAxMmgxNSIgLz4KICAgIDxwYXRoIGQ9Ik0yMiAxMlY5aDV2MyIgLz4KICA8L2c+CiAgPHBhdGggZD0iTTE5IDEybDEuMyAxN2g4LjRMMzAgMTJIMTl6IiBmaWxsPSIjNGM2ZWY1IiAvPgogIDxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2RiZTRmZiIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiPgogICAgPHBhdGggZD0iTTIzIDE2djkiIC8+CiAgICA8cGF0aCBkPSJNMjcgMTZ2OSIgLz4KICA8L2c+Cjwvc3ZnPgo=",
+      "author": "gaoyiping",
+      "homepage": "https://github.com/gaoyiping/dsh-batch-delete#readme",
+      "repository": {
+        "url": "https://github.com/gaoyiping/dsh-batch-delete"
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1797332252,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/gaoyiping/dsh-batch-delete",
+            "commit": "9dfe95e8ec649fc2db5a9d5e6cd7c9d23723ce21"
+          },
+          "engines": {
+            "dsh": "^0.3.0-rc.2"
+          }
+        }
+      ]
+    }
+  ]
+}
