@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Batch delete archived sessions">
+  <g fill="none" stroke="#4c6ef5" stroke-width="2.4" stroke-linecap="round">
+    <path d="M6 11h8" />
+    <path d="M6 18h8" />
+    <path d="M6 25h8" />
+  </g>
+  <g fill="none" stroke="#4c6ef5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M17 12h15" />
+    <path d="M22 12V9h5v3" />
+  </g>
+  <path d="M19 12l1.3 17h8.4L30 12H19z" fill="#4c6ef5" />
+  <g fill="none" stroke="#dbe4ff" stroke-width="2" stroke-linecap="round">
+    <path d="M23 16v9" />
+    <path d="M27 16v9" />
+  </g>
+</svg>
