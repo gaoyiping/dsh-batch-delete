@@ -1,6 +1,6 @@
 {
   "name": "dsh-batch-delete",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Batch delete archived DSH sessions from the sidebar footer.",
   "license": "MIT",
@@ -21,7 +21,7 @@
     "batch-delete"
   ],
   "engines": {
-    "dsh": "^0.3.0-rc.2"
+    "dsh": "^0.4.0-rc.1"
   },
   "exports": {
     ".": "./index.js",

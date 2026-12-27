@@ -58,6 +58,9 @@ window.__ModuleLoader__.load({
       reasonNotArchived: '已不再处于归档状态',
       reasonRunning: '这个会话还有未结束的工作',
       reasonIo: '无法删除会话文件',
+      reasonOrigin: '子代理会话只能随创建它的会话一起删除',
+      reasonUnsupported: '当前会话存储后端不支持删除',
+      reasonOwned: '另一个进程正在使用这个会话',
       reasonUnknown: '未知错误',
     }
 
@@ -95,10 +98,13 @@ window.__ModuleLoader__.load({
       timeoutHint: 'The request timed out. The server may still be processing the deletion; check the list again shortly.',
       retryFailed: 'Retry failed',
       retryFailedHint: 'Failed sessions are selected again; click Delete selected to retry.',
-      reasonNotArchived: 'No longer archived',
-      reasonRunning: 'This session still has unfinished work',
-      reasonIo: 'Could not remove the session files',
-      reasonUnknown: 'Unknown error',
+        reasonNotArchived: 'No longer archived',
+        reasonRunning: 'This session still has unfinished work',
+        reasonIo: 'Could not remove the session files',
+        reasonOrigin: 'A subagent session is deleted only with its creator',
+        reasonUnsupported: 'The session storage backend cannot delete sessions',
+        reasonOwned: 'Another process is using this session',
+        reasonUnknown: 'Unknown error',
     }
 
     const CSS = `
@@ -741,6 +747,9 @@ window.__ModuleLoader__.load({
         case 'not-archived': return t('reasonNotArchived')
         case 'running': return t('reasonRunning')
         case 'io': return t('reasonIo')
+        case 'origin': return t('reasonOrigin')
+        case 'unsupported': return t('reasonUnsupported')
+        case 'owned': return t('reasonOwned')
         default: return (result && result.message) || t('reasonUnknown')
       }
     }

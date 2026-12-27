@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- 删除改走宿主原生永久删除 `workspaceRegistry.deleteSession`：先停止会话工作、持有写锁再删，晚到的写入无法复活已删会话（修复“删了又冒出来”）。
+- 连带删除会话的子代理与侧边对话后代；宿主广播 `workspace/session-deleted`，其他所有者同步清理；侧栏掉行由宿主 `session/disposed → api-session/removed` 自动完成。
+- 移除直接删文件、注册表 detach/unarchive 兜底、手动广播 `api-session/removed`，以及投影缓存延时清扫（`DSH_BATCH_DELETE_SWEEP_DELAYS` 不再生效）。
+- 保留插件自身策略：仅归档可删、投影缓存显示运行中则跳过、逐项结果与失败重试。
+- 新增逐项失败原因：子代理不可单独删（origin）、存储后端不支持（unsupported）、其他进程占用（owned）；释放超时归入 running。
+- `engines.dsh` 提升到 `^0.4.0-rc.1`。
+
 ## 0.1.0
 
 - 首个版本：侧栏底部「批量删除归档」入口、已归档会话多选列表、批量删除进度与逐项结果。

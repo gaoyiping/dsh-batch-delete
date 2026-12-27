@@ -39,5 +39,8 @@
   "reasonNotArchived": "No longer archived",
   "reasonRunning": "This session still has unfinished work",
   "reasonIo": "Could not remove the session files",
+  "reasonOrigin": "A subagent session is deleted only with its creator",
+  "reasonUnsupported": "The session storage backend cannot delete sessions",
+  "reasonOwned": "Another process is using this session",
   "reasonUnknown": "Unknown error"
 }

@@ -1,18 +1,22 @@
 /**
  * Host half of dsh-batch-delete.
  *
- * DSH has no public session-delete API: the workspace registry only archives,
- * unarchives, pins, and detaches sessions. This route therefore deletes at the
- * storage layer, with the same narrow rules as the single-session plugin:
+ * Deletion goes through the registry's native permanent deletion
+ * (`workspaceRegistry.deleteSession`): it stops the deletion set's running
+ * work, takes each member's write lock, removes the stored history of the
+ * session together with its subagent and side-conversation descendants,
+ * clears every registry reference, and announces `workspace/session-deleted`
+ * so other owners drop their data about the gone members. The Host's session
+ * controller turns released live sessions into `api-session/removed`, so the
+ * sidebar drops the rows without a restart. While the reservation is held,
+ * late writes cannot resurrect the deleted files.
+ *
+ * This route keeps the plugin's own policy on top of the native contract:
  *
  *   - only sessions already listed as archived may be deleted;
- *   - a session with an open turn is skipped;
- *   - only the session's own directory and projection cache are removed;
- *   - the registry is updated and `api-session/removed` is broadcast so the
- *     sidebar drops the row without a restart.
- *
- * The route is intentionally batch-oriented: a failure on one session is
- * reported per item and never aborts the remaining deletions.
+ *   - a session whose projection cache still shows an open turn is skipped;
+ *   - a failure on one session is reported per item and never aborts the
+ *     remaining deletions.
  */
 import fsp from 'node:fs/promises'
 import os from 'node:os'
@@ -25,14 +29,6 @@ const ROUTE_PATH = '/dsh-batch-delete/batch'
 const SESSION_ID = /^(?:session-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_BODY_BYTES = 64 * 1024
 const MAX_SESSIONS = 500
-
-/**
- * The projection cache can be written once more when a session leaves memory.
- * Sweep the cache a few times after deletion so a late checkpoint cannot leave
- * an inert shell behind. Tests shorten these delays with the environment.
- */
-const DEFAULT_SWEEP_DELAYS = [2000, 5000, 10000, 20000, 40000, 60000]
-const sweeps = new Set()
 
 function dshHome() {
   const fromEnvironment = process.env.DSH_HOME
@@ -48,32 +44,6 @@ function workspaceFile(home) {
 
 function sessionCacheFile(home, sessionId) {
   return path.join(home, 'storages', 'session_projcache', 'sessions', `${sessionId}.json`)
-}
-
-function sweepDelays() {
-  const raw = process.env.DSH_BATCH_DELETE_SWEEP_DELAYS
-  if (typeof raw === 'string' && raw.trim() !== '') {
-    const parsed = raw
-      .split(',')
-      .map((value) => Number(value.trim()))
-      .filter((value) => Number.isFinite(value) && value >= 0)
-    if (parsed.length > 0) return parsed
-  }
-  return DEFAULT_SWEEP_DELAYS
-}
-
-function scheduleCacheSweeps(home, sessionIds) {
-  if (sessionIds.length === 0) return
-  for (const delay of sweepDelays()) {
-    const timer = setTimeout(() => {
-      sweeps.delete(timer)
-      for (const sessionId of sessionIds) {
-        void fsp.rm(sessionCacheFile(home, sessionId), { force: true }).catch(() => {})
-      }
-    }, delay)
-    if (typeof timer.unref === 'function') timer.unref()
-    sweeps.add(timer)
-  }
 }
 
 function reply(res, status, payload) {
@@ -132,28 +102,11 @@ async function archivedSessionIds(home) {
   }
 }
 
-async function sessionDirectories(home, sessionId) {
-  const root = path.join(home, 'sessions')
-  const found = []
-  let groups = []
-  try {
-    groups = await fsp.readdir(root, { withFileTypes: true })
-  } catch (error) {
-    return found
-  }
-  for (const group of groups) {
-    if (!group.isDirectory()) continue
-    const candidate = path.join(root, group.name, sessionId)
-    try {
-      const stats = await fsp.stat(candidate)
-      if (stats.isDirectory()) found.push(candidate)
-    } catch (error) {
-      // Not under this group.
-    }
-  }
-  return found
-}
-
+/**
+ * Policy gate, not a safety lock: the native deletion below stops running
+ * work itself. Skipping open turns here preserves the plugin's promise that
+ * a running conversation is never deleted out from under the user.
+ */
 async function hasOpenTurn(home, sessionId) {
   let projection
   try {
@@ -175,44 +128,28 @@ function messageOf(error) {
 }
 
 /**
- * Take a deleted session out of the live registry so the sidebar drops its row.
- * Best effort: the files are already gone, and a failure here only costs a
- * restart.
+ * Map a native deletion refusal to the per-item codes the dialog understands.
+ * The registry routes these failures by error class name; matching the name
+ * keeps this plugin free of a dependency on the registry package.
  */
-async function forgetSession(ctx, sessionId) {
-  const registry = ctx && ctx.workspaceRegistry
-  const result = { detached: false, unarchived: false }
-  if (!registry) return result
-  try {
-    const owners = registry.list().filter((workspace) => workspace.sessionIds.includes(sessionId))
-    for (const owner of owners) {
-      await owner.detachSession(sessionId)
-      result.detached = true
-    }
-  } catch (error) {
-    // The next start derives membership from what is on disk anyway.
+function deletionFailure(error) {
+  const name = error && error.name
+  if (name === 'WorkspaceSessionDeleteOriginError') {
+    return { code: 'origin', message: '子代理会话只能随创建它的会话一起删除' }
   }
-  try {
-    await registry.unarchiveSession(sessionId)
-    result.unarchived = true
-  } catch (error) {
-    // A stale archived id is harmless once the row is gone.
+  if (name === 'WorkspaceSessionDeleteUnsupportedError') {
+    return { code: 'unsupported', message: '当前会话存储后端不支持删除' }
   }
-  return result
-}
-
-/**
- * Tell connected pages the session no longer exists. `api-session/removed` is on
- * the Host's forwarded-event allowlist, so this reaches the browser's session
- * list, which drops the row (detaching alone would only move it to "ungrouped").
- */
-function announceRemoval(ctx, sessionId) {
-  try {
-    if (ctx && typeof ctx.emit === 'function') ctx.emit('api-session/removed', sessionId)
-    return true
-  } catch (error) {
-    return false
+  if (name === 'WorkspaceSessionReleaseTimeoutError') {
+    return { code: 'running', message: '这个会话的工作没能及时停止，请稍后重试' }
   }
+  if (name === 'SessionAlreadyOwnedError') {
+    return { code: 'owned', message: '另一个进程正在使用这个会话，请稍后重试' }
+  }
+  if (name === 'WorkspaceSessionDeleteFailedError') {
+    return { code: 'io', message: `删除失败：${messageOf(error)}` }
+  }
+  return { code: 'unknown', message: messageOf(error) }
 }
 
 function normalizeRequest(payload) {
@@ -239,7 +176,7 @@ function normalizeRequest(payload) {
 
 async function deleteOne(ctx, home, sessionId) {
   // The archive gate is checked first so a stale client cannot delete a live
-  // session, and so an unarchived id with no files is never announced removed.
+  // session, and so an unarchived id is never handed to the registry.
   // Read it per session: a concurrent unarchive in another window must win.
   const archivedIds = await archivedSessionIds(home)
   if (!archivedIds.includes(sessionId)) {
@@ -248,23 +185,6 @@ async function deleteOne(ctx, home, sessionId) {
       sessionId,
       code: 'not-archived',
       message: '只有已归档的对话才能删除，请先归档',
-    }
-  }
-
-  const directories = await sessionDirectories(home, sessionId)
-  if (directories.length === 0) {
-    // Already gone (for example a retry): clear the stale row and report
-    // success so the batch can finish instead of failing forever.
-    const forgotten = await forgetSession(ctx, sessionId)
-    const announced = announceRemoval(ctx, sessionId)
-    scheduleCacheSweeps(home, [sessionId])
-    return {
-      ok: true,
-      sessionId,
-      removed: 0,
-      alreadyGone: true,
-      ...forgotten,
-      announced,
     }
   }
 
@@ -277,30 +197,34 @@ async function deleteOne(ctx, home, sessionId) {
     }
   }
 
+  const registry = ctx.workspaceRegistry
   try {
-    for (const directory of directories) {
-      await fsp.rm(directory, { recursive: true, force: true })
-    }
-    await fsp.rm(sessionCacheFile(home, sessionId), { force: true })
-  } catch (error) {
+    const deleted = await registry.deleteSession(sessionId)
     return {
-      ok: false,
+      ok: true,
       sessionId,
-      code: 'io',
-      message: `删除文件失败：${messageOf(error)}`,
+      removed: deleted.length,
+      deletedSessionIds: deleted,
+      alreadyGone: false,
     }
-  }
-
-  const forgotten = await forgetSession(ctx, sessionId)
-  const announced = announceRemoval(ctx, sessionId)
-  scheduleCacheSweeps(home, [sessionId])
-  return {
-    ok: true,
-    sessionId,
-    removed: directories.length,
-    alreadyGone: false,
-    ...forgotten,
-    announced,
+  } catch (error) {
+    if (error && error.name === 'WorkspaceUnknownSessionError') {
+      // Already gone (for example a retry): clear the stale archive entry so
+      // the row drops, and report success so the batch can finish instead of
+      // failing forever.
+      try {
+        await registry.unarchiveSession(sessionId)
+      } catch (cleanupError) {
+        // A stale archived id is harmless once the row is gone.
+      }
+      return {
+        ok: true,
+        sessionId,
+        removed: 0,
+        alreadyGone: true,
+      }
+    }
+    return { ok: false, sessionId, ...deletionFailure(error) }
   }
 }
 
@@ -354,12 +278,5 @@ export function apply(ctx) {
       handler: (req, res) => batchDelete(ctx, req, res),
     }),
     'dsh-batch-delete: batch route',
-  )
-  ctx.effect(
-    () => () => {
-      for (const timer of sweeps) clearTimeout(timer)
-      sweeps.clear()
-    },
-    'dsh-batch-delete: pending cache sweeps',
   )
 }

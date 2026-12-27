@@ -24,6 +24,9 @@ assert.strictEqual(client.includes('dshbd-progress'), true, 'renders progress fe
 assert.strictEqual(client.includes('AbortController'), true, 'bounds and cancels the delete request')
 assert.strictEqual(client.includes('stopWaiting'), true, 'offers a way out while deleting')
 assert.strictEqual(client.includes('retryFailed'), true, 'offers retry for failed sessions')
+assert.strictEqual(client.includes("case 'origin': return t('reasonOrigin')"), true, 'maps the subagent-origin refusal')
+assert.strictEqual(client.includes("case 'unsupported': return t('reasonUnsupported')"), true, 'maps the unsupported-backend refusal')
+assert.strictEqual(client.includes("case 'owned': return t('reasonOwned')"), true, 'maps the owned-by-another-process refusal')
 assert.strictEqual(client.includes('loadError'), true, 'distinguishes list-load failure from empty')
 assert.strictEqual(client.includes('running'), true, 'marks running sessions')
 assert.strictEqual(client.includes('aria-modal'), true, 'dialog semantics')
@@ -64,6 +67,7 @@ for (const [locale, dict] of [['zh', zh], ['en', en]]) {
     'action', 'title', 'selectAll', 'deleteSelected',
     'deleting', 'deletingOne', 'done', 'doneOne', 'partial',
     'running', 'runningHint', 'loadingTitle', 'loadError', 'stopWaiting', 'retryFailed',
+    'reasonOrigin', 'reasonUnsupported', 'reasonOwned',
   ]) {
     assert.strictEqual(typeof dict[key], 'string', `${locale} ${key}`)
   }

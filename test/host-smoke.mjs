@@ -1,5 +1,5 @@
 import assert from 'node:assert'
-import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
@@ -10,33 +10,27 @@ const B = '22222222-2222-4222-8222-222222222222'
 const C = 'session-33333333-3333-4333-8333-333333333333'
 const D = 'session-44444444-4444-4444-8444-444444444444'
 const E = 'session-55555555-5555-4555-8555-555555555555'
+const F = 'session-66666666-6666-4666-8666-666666666666'
+const G = 'session-77777777-7777-4777-8777-777777777777'
+const H = 'session-88888888-8888-4888-8888-888888888888'
+const A_CHILD = 'session-99999999-9999-4999-8999-999999999999'
 
 const previousHome = process.env.DSH_HOME
-const previousSweep = process.env.DSH_BATCH_DELETE_SWEEP_DELAYS
 const home = await mkdtemp(path.join(os.tmpdir(), 'dsh-batch-delete-'))
 const disposers = []
 
-const sessionDir = (id, group = 'group-a') => path.join(home, 'sessions', group, id)
 const cacheFile = (id) => path.join(home, 'storages', 'session_projcache', 'sessions', `${id}.json`)
-
-async function exists(target) {
-  try {
-    await stat(target)
-    return true
-  } catch (error) {
-    return false
-  }
-}
-
-async function makeSession(id, group = 'group-a') {
-  const directory = sessionDir(id, group)
-  await mkdir(directory, { recursive: true })
-  await writeFile(path.join(directory, 'session.v4.jsonl.zstd'), 'fixture')
-}
 
 async function writeCache(id, projection) {
   await mkdir(path.dirname(cacheFile(id)), { recursive: true })
   await writeFile(cacheFile(id), JSON.stringify(projection))
+}
+
+/** The registry routes deletion failures by error class name. */
+function namedError(name, message) {
+  const error = new Error(message)
+  error.name = name
+  return error
 }
 
 function request(port, method, pathname, body, headers = {}) {
@@ -75,35 +69,42 @@ function request(port, method, pathname, body, headers = {}) {
 
 try {
   process.env.DSH_HOME = home
-  process.env.DSH_BATCH_DELETE_SWEEP_DELAYS = '100,300'
 
-  await makeSession(A)
-  await makeSession(B, 'group-b')
-  await makeSession(C)
-  await makeSession(D)
   await writeCache(A, {})
   await writeCache(B, {})
   await writeCache(C, { turnBoundary: { val: { openTurnStartSeq: 1 } } })
   await writeCache(D, {})
   await mkdir(path.join(home, 'storages'), { recursive: true })
   await writeFile(path.join(home, 'storages', 'workspace.json'), JSON.stringify({
-    global: { archivedSessionIds: [A, B, C, E] },
+    global: { archivedSessionIds: [A, B, C, E, F, G, H] },
     workspaces: [],
   }))
 
-  const detached = []
+  const deletedCalls = []
   const unarchived = []
   const emitted = []
-  const workspace = {
-    id: 'workspace-a',
-    sessionIds: [A, B, C, D, E],
-    async detachSession(sessionId) {
-      detached.push(sessionId)
-      this.sessionIds = this.sessionIds.filter((id) => id !== sessionId)
-    },
-  }
+  // Native deletion outcomes per id: an array is the deleted set (root first),
+  // an Error is a refusal, and a missing entry is an unknown session. A
+  // successful outcome is consumed so a retry reports "already gone".
+  const outcomes = new Map([
+    [A, [A, A_CHILD]],
+    [B, [B]],
+    [F, namedError('WorkspaceSessionDeleteOriginError', 'a subagent session is deleted only with its creator')],
+    [G, namedError('WorkspaceSessionReleaseTimeoutError', 'releasing live holders did not finish in time')],
+    [H, namedError('SessionAlreadyOwnedError', 'already owned by an active write handle')],
+  ])
   const registry = {
-    list: () => [workspace],
+    list: () => [],
+    async deleteSession(sessionId) {
+      deletedCalls.push(sessionId)
+      const outcome = outcomes.get(sessionId)
+      if (outcome === undefined) {
+        throw namedError('WorkspaceUnknownSessionError', `live sessions and session persistence hold no such session: ${sessionId}`)
+      }
+      if (outcome instanceof Error) throw outcome
+      outcomes.delete(sessionId)
+      return outcome
+    },
     async unarchiveSession(sessionId) {
       unarchived.push(sessionId)
     },
@@ -136,43 +137,39 @@ try {
   const port = server.address().port
 
   try {
-    const first = await request(port, 'POST', '/dsh-batch-delete/batch', { sessionIds: [A, B, C, D, E] })
+    const first = await request(port, 'POST', '/dsh-batch-delete/batch', { sessionIds: [A, B, C, D, E, F, G, H] })
     assert.strictEqual(first.status, 200)
     assert.strictEqual(first.json.ok, true)
-    assert.strictEqual(first.json.requested, 5)
+    assert.strictEqual(first.json.requested, 8)
     assert.strictEqual(first.json.deleted, 3)
-    assert.strictEqual(first.json.failed, 2)
+    assert.strictEqual(first.json.failed, 5)
 
     const byId = new Map(first.json.results.map((item) => [item.sessionId, item]))
     assert.strictEqual(byId.get(A).ok, true)
-    assert.strictEqual(byId.get(B).ok, true)
+    assert.strictEqual(byId.get(A).removed, 2, 'descendants count toward the deleted set')
+    assert.deepStrictEqual(byId.get(A).deletedSessionIds, [A, A_CHILD])
+    assert.strictEqual(byId.get(B).ok, true, 'old-format id accepted')
+    assert.strictEqual(byId.get(B).removed, 1)
     assert.strictEqual(byId.get(C).ok, false)
-    assert.strictEqual(byId.get(C).code, 'running')
+    assert.strictEqual(byId.get(C).code, 'running', 'open turn skipped by policy')
     assert.strictEqual(byId.get(D).ok, false)
     assert.strictEqual(byId.get(D).code, 'not-archived')
     assert.strictEqual(byId.get(E).ok, true)
     assert.strictEqual(byId.get(E).alreadyGone, true)
     assert.strictEqual(byId.get(E).removed, 0)
+    assert.strictEqual(byId.get(F).ok, false)
+    assert.strictEqual(byId.get(F).code, 'origin')
+    assert.strictEqual(byId.get(G).ok, false)
+    assert.strictEqual(byId.get(G).code, 'running', 'release timeout maps to running')
+    assert.strictEqual(byId.get(H).ok, false)
+    assert.strictEqual(byId.get(H).code, 'owned')
 
-    assert.strictEqual(await exists(sessionDir(A)), false, 'new-format session removed')
-    assert.strictEqual(await exists(sessionDir(B, 'group-b')), false, 'old-format session removed')
-    assert.strictEqual(await exists(sessionDir(C)), true, 'running session kept')
-    assert.strictEqual(await exists(sessionDir(D)), true, 'unarchived session kept')
-    assert.strictEqual(await exists(cacheFile(A)), false, 'cache removed')
-    assert.strictEqual(await exists(cacheFile(B)), false, 'cache removed for old id')
-    assert.strictEqual(await exists(cacheFile(C)), true, 'running cache kept')
-    assert.strictEqual(await exists(cacheFile(D)), true, 'unarchived cache kept')
-
-    assert.deepStrictEqual(new Set(detached), new Set([A, B, E]))
-    assert.deepStrictEqual(new Set(unarchived), new Set([A, B, E]))
-    assert.deepStrictEqual(new Set(emitted.map((item) => item[1])), new Set([A, B, E]))
-    assert.ok(emitted.every((item) => item[0] === 'api-session/removed'))
-
-    // Simulate a late projection-cache checkpoint after deletion. The scheduled
-    // sweep must remove it.
-    await writeCache(A, { identity: { id: A }, rows: [] })
-    await new Promise((resolve) => setTimeout(resolve, 160))
-    assert.strictEqual(await exists(cacheFile(A)), false, 'late cache checkpoint swept')
+    // The archive gate and the open-turn gate run before the native call.
+    assert.deepStrictEqual(deletedCalls, [A, B, E, F, G, H])
+    // Only the stale archive entry of an already-gone session is cleared.
+    assert.deepStrictEqual(unarchived, [E])
+    // The native contract owns removal announcements; the plugin emits nothing.
+    assert.deepStrictEqual(emitted, [])
 
     const method = await request(port, 'GET', '/dsh-batch-delete/batch')
     assert.strictEqual(method.status, 405)
@@ -209,7 +206,5 @@ try {
   for (const dispose of disposers) dispose()
   if (previousHome === undefined) delete process.env.DSH_HOME
   else process.env.DSH_HOME = previousHome
-  if (previousSweep === undefined) delete process.env.DSH_BATCH_DELETE_SWEEP_DELAYS
-  else process.env.DSH_BATCH_DELETE_SWEEP_DELAYS = previousSweep
   await rm(home, { recursive: true, force: true })
 }
