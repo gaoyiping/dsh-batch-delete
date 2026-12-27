@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3
+
+- 修复设置“暂不可用”：宿主设置表单只暴露含 `volatile` 字段的 schema，将 `autoClean` / `intervalMinutes` 标记为 volatile。
+- 配置改为活引用读取，定时器自重排（`setTimeout`）；间隔与开关的修改于下一周期生效，无需重启。
+
 ## 0.3.2
 
 - 加回最小客户端半区：在插件页注册 `plugins.bundle.config` 设置表单（`autoClean` 开关 + `intervalMinutes` 数字），通过 `ctx.configForms` 从宿主 Config schema 派生并写回。修复“插件页没有地方设置”。

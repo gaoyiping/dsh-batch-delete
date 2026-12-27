@@ -27,13 +27,15 @@ export const inject = ['workspaceRegistry', 'sessions']
 export const Config = Schema.object({
   autoClean: Schema.boolean()
     .default(true)
-    .description('定时清理已归档会话。关闭后不再自动删除。'),
+    .description('定时清理已归档会话。关闭后不再自动删除。')
+    .volatile(),
   intervalMinutes: Schema.number()
     .min(1)
     .max(1440)
     .step(1)
     .default(15)
-    .description('清理间隔（分钟）。修改后重启插件生效。'),
+    .description('清理间隔（分钟）。修改后于下一周期生效。')
+    .volatile(),
 })
 
 /** Infix of a session directory renamed by a native deletion awaiting removal. */
@@ -163,12 +165,23 @@ export async function cleanArchived(ctx, home) {
 }
 
 export function apply(ctx, config = {}) {
-  if (config.autoClean === false) return
-  const configured = Number(config.intervalMinutes)
-  const minutes = Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_INTERVAL_MINUTES
+  // Volatile config fields arrive as live refs ({ get }); plain values (tests)
+  // are read directly. Reading per cycle lets edits apply without a restart.
+  const live = (field, fallback) => {
+    const value = config[field]
+    const resolved = value && typeof value.get === 'function' ? value.get() : value
+    return resolved === undefined ? fallback : resolved
+  }
+  const intervalMs = () => {
+    const n = Number(live('intervalMinutes', DEFAULT_INTERVAL_MINUTES))
+    return (Number.isFinite(n) && n > 0 ? n : DEFAULT_INTERVAL_MINUTES) * 60 * 1000
+  }
 
   let running = false
+  let stopped = false
+  let timer
   const tick = async () => {
+    if (stopped || live('autoClean', true) === false) return
     if (running) return
     running = true
     try {
@@ -182,10 +195,14 @@ export function apply(ctx, config = {}) {
       running = false
     }
   }
+  const schedule = () => {
+    if (stopped) return
+    timer = setTimeout(() => { void tick().finally(schedule) }, intervalMs())
+    if (typeof timer.unref === 'function') timer.unref()
+  }
 
   ctx.effect(() => {
-    const timer = setInterval(() => { void tick() }, minutes * 60 * 1000)
-    if (typeof timer.unref === 'function') timer.unref()
-    return () => clearInterval(timer)
+    schedule()
+    return () => { stopped = true; clearTimeout(timer) }
   }, 'dsh-batch-delete: periodic archive cleanup')
 }

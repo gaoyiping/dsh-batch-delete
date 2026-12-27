@@ -9,7 +9,7 @@
   "autoClean": "Enable scheduled cleanup",
   "autoCleanHint": "When off, archived sessions are no longer auto-deleted.",
   "intervalMinutes": "Cleanup interval (minutes)",
-  "intervalHint": "1–1440. Restart the plugin after saving for changes to apply.",
+  "intervalHint": "1–1440. Changes apply on the next cycle after saving.",
   "save": "Save",
   "saved": "Saved",
   "refused": "Save was refused; please retry"

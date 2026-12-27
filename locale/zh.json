@@ -9,7 +9,7 @@
   "autoClean": "启用定时清理",
   "autoCleanHint": "关闭后不再自动删除已归档会话。",
   "intervalMinutes": "清理间隔（分钟）",
-  "intervalHint": "1–1440。修改保存后重启插件生效。",
+  "intervalHint": "1–1440。修改保存后下一周期生效。",
   "save": "保存",
   "saved": "已保存",
   "refused": "保存被拒绝，请重试"

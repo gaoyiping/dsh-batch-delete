@@ -19,9 +19,10 @@ assert.ok(pkg.dependencies['@deepseek-ai/schemastery'], 'declares schemastery fo
 
 // Host: a background cleaner with a Config schema, no manual route or sidebar entry.
 assert.strictEqual(index.includes('export const Config'), true, 'exports a Config schema')
+assert.strictEqual(index.includes('.volatile()'), true, 'config fields are volatile so the settings form serves them')
 assert.strictEqual(index.includes('apply(ctx, config'), true, 'reads config from the apply argument')
 assert.strictEqual(index.includes('intervalMinutes'), true, 'configurable interval')
-assert.strictEqual(index.includes('setInterval'), true, 'runs on a timer')
+assert.strictEqual(index.includes('setTimeout'), true, 'runs on a self-rescheduling timer')
 assert.strictEqual(index.includes('cleanArchived'), true, 'has a cleanup pass')
 assert.strictEqual(index.includes('sweepOrphanCaches'), true, 'sweeps orphan caches')
 assert.strictEqual(index.includes('sidebar.footer.action'), false, 'no sidebar entry')
