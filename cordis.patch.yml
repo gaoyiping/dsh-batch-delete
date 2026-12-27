@@ -1,3 +1,6 @@
 - insert:
     - id: dsh-batch-delete
       name: dsh-batch-delete
+      config:
+        autoClean: true
+        intervalMinutes: 15

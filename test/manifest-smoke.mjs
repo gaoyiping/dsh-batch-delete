@@ -1,0 +1,40 @@
+import assert from 'node:assert'
+import { readFile } from 'node:fs/promises'
+
+const root = new URL('../', import.meta.url)
+const read = (name) => readFile(new URL(name, root), 'utf8')
+
+const pkg = JSON.parse(await read('package.json'))
+const zh = JSON.parse(await read('locale/zh.json'))
+const en = JSON.parse(await read('locale/en.json'))
+const icon = await read('icon.svg')
+const index = await read('index.js')
+const patch = await read('cordis.patch.yml')
+
+assert.strictEqual(pkg.name, 'dsh-batch-delete')
+assert.strictEqual(pkg.engines.dsh, '^0.4.0-rc.1')
+assert.strictEqual(pkg.dsh.bundle.patch, './cordis.patch.yml')
+assert.strictEqual(pkg.dsh.client, undefined, 'no client half')
+assert.strictEqual(pkg.exports['./client'], undefined, 'no client export')
+assert.ok(pkg.dependencies['@deepseek-ai/schemastery'], 'declares schemastery for the Config schema')
+
+assert.strictEqual(index.includes('export const Config'), true, 'exports a Config schema for the plugin page')
+assert.strictEqual(index.includes('intervalMinutes'), true, 'configurable interval')
+assert.strictEqual(index.includes('setInterval'), true, 'runs on a timer')
+assert.strictEqual(index.includes('cleanArchived'), true, 'has a cleanup pass')
+assert.strictEqual(index.includes('sweepOrphanCaches'), true, 'sweeps orphan caches')
+assert.strictEqual(index.includes('sidebar.footer.action'), false, 'no sidebar entry')
+assert.strictEqual(index.includes('webServer'), false, 'no manual host route')
+
+assert.strictEqual(patch.includes('intervalMinutes: 15'), true, 'default interval 15 minutes')
+assert.strictEqual(patch.includes('autoClean: true'), true, 'auto-clean on by default')
+
+for (const [locale, dict] of [['zh', zh], ['en', en]]) {
+  assert.strictEqual(typeof dict.meta.title, 'string', `${locale} meta.title`)
+  assert.strictEqual(typeof dict.meta.description, 'string', `${locale} meta.description`)
+}
+
+assert.strictEqual(icon.includes('<svg'), true, 'icon is an SVG')
+assert.strictEqual(icon.includes('viewBox="0 0 36 36"'), true, 'icon uses the plugin icon canvas')
+
+console.log('manifest-smoke: all assertions passed')
