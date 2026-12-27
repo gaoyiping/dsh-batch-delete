@@ -45,6 +45,7 @@ git+https://github.com/gaoyiping/dsh-batch-delete.git#<commit>
 ```powershell
 pnpm install
 node --check index.js
+node --check client.js
 node test/host-smoke.mjs
 node test/manifest-smoke.mjs
 ```

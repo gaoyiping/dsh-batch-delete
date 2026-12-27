@@ -2,5 +2,15 @@
   "meta": {
     "title": "Scheduled archived-session cleanup",
     "description": "A background timer (default every 15 minutes, configurable on the plugin page) permanently deletes archived sessions through the host's native deletion and sweeps orphaned projection caches. Sessions still in use are skipped and retried; the first pass runs one interval after startup. No manual UI."
-  }
+  },
+  "summary": "Background cleanup of archived sessions and orphaned projection caches.",
+  "loading": "Loading settings…",
+  "unavailable": "Settings are unavailable.",
+  "autoClean": "Enable scheduled cleanup",
+  "autoCleanHint": "When off, archived sessions are no longer auto-deleted.",
+  "intervalMinutes": "Cleanup interval (minutes)",
+  "intervalHint": "1–1440. Restart the plugin after saving for changes to apply.",
+  "save": "Save",
+  "saved": "Saved",
+  "refused": "Save was refused; please retry"
 }

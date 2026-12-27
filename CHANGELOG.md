@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2
+
+- 加回最小客户端半区：在插件页注册 `plugins.bundle.config` 设置表单（`autoClean` 开关 + `intervalMinutes` 数字），通过 `ctx.configForms` 从宿主 Config schema 派生并写回。修复“插件页没有地方设置”。
+- 清理器本体仍在宿主后台运行，无手动操作界面。
+
 ## 0.3.1
 
 - 修复激活失败：cordis 以第二个参数向函数式插件传入配置（`apply(ctx, config)`），改为从该参数读取，不再访问受守卫的 `ctx.config`。
