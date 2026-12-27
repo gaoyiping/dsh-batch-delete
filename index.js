@@ -162,8 +162,7 @@ export async function cleanArchived(ctx, home) {
   return { archived: archived.length, deleted, skipped, failed, orphans }
 }
 
-export function apply(ctx) {
-  const config = ctx.config ?? {}
+export function apply(ctx, config = {}) {
   if (config.autoClean === false) return
   const configured = Number(config.intervalMinutes)
   const minutes = Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_INTERVAL_MINUTES

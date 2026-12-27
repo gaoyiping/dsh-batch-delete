@@ -19,6 +19,7 @@ assert.strictEqual(pkg.exports['./client'], undefined, 'no client export')
 assert.ok(pkg.dependencies['@deepseek-ai/schemastery'], 'declares schemastery for the Config schema')
 
 assert.strictEqual(index.includes('export const Config'), true, 'exports a Config schema for the plugin page')
+assert.strictEqual(index.includes('apply(ctx, config'), true, 'reads config from the apply argument')
 assert.strictEqual(index.includes('intervalMinutes'), true, 'configurable interval')
 assert.strictEqual(index.includes('setInterval'), true, 'runs on a timer')
 assert.strictEqual(index.includes('cleanArchived'), true, 'has a cleanup pass')

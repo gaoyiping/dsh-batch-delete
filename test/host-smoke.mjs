@@ -60,7 +60,7 @@ function makeRegistry({ live = [], gone = [] } = {}) {
   }
 }
 
-function makeCtx(registry, config, sessions = []) {
+function makeCtx(registry, sessions = []) {
   return {
     workspaceRegistry: registry,
     sessions: { list: () => sessions },
@@ -70,7 +70,6 @@ function makeCtx(registry, config, sessions = []) {
       if (typeof dispose === 'function') disposers.push(dispose)
       return dispose
     },
-    config,
   }
 }
 
@@ -86,7 +85,7 @@ try {
   await writeCache(O)
   await setArchived([A, B, E])
   const pass = makeRegistry({ live: [B], gone: [E] })
-  const result = await cleanArchived(makeCtx(pass.registry, {}, [{ id: B }]), home)
+  const result = await cleanArchived(makeCtx(pass.registry, [{ id: B }]), home)
   assert.deepStrictEqual(result, { archived: 3, deleted: 2, skipped: 1, failed: 0, orphans: 3 })
   assert.deepStrictEqual(pass.calls, [A, B, E])
   assert.deepStrictEqual(pass.unarchived, [E])
@@ -102,7 +101,7 @@ try {
   await writeCache(A)
   await setArchived([A])
   const timer = makeRegistry()
-  apply(makeCtx(timer.registry, { autoClean: true, intervalMinutes: 0.002 }))
+  apply(makeCtx(timer.registry), { autoClean: true, intervalMinutes: 0.002 })
   await sleep(220)
   assert.ok(timer.calls.includes(A), 'timer fired a cleanup pass')
 
@@ -111,7 +110,7 @@ try {
   await writeCache(A)
   await setArchived([A])
   const off = makeRegistry()
-  apply(makeCtx(off.registry, { autoClean: false, intervalMinutes: 0.002 }))
+  apply(makeCtx(off.registry), { autoClean: false, intervalMinutes: 0.002 })
   await sleep(180)
   assert.deepStrictEqual(off.calls, [], 'disabled cleaner never runs')
 

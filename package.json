@@ -1,6 +1,6 @@
 {
   "name": "dsh-batch-delete",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "module",
   "description": "Background timer that permanently deletes archived DSH sessions and sweeps orphaned projection caches.",
   "license": "MIT",
