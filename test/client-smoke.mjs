@@ -27,6 +27,8 @@ assert.strictEqual(client.includes('retryFailed'), true, 'offers retry for faile
 assert.strictEqual(client.includes("case 'origin': return t('reasonOrigin')"), true, 'maps the subagent-origin refusal')
 assert.strictEqual(client.includes("case 'unsupported': return t('reasonUnsupported')"), true, 'maps the unsupported-backend refusal')
 assert.strictEqual(client.includes("case 'owned': return t('reasonOwned')"), true, 'maps the owned-by-another-process refusal')
+assert.strictEqual(client.includes("case 'open': return t('reasonOpen')"), true, 'maps the still-open-session refusal')
+assert.strictEqual(client.includes('ctx.sessions.refresh()'), true, 'refreshes the catalog after a successful batch')
 assert.strictEqual(client.includes('loadError'), true, 'distinguishes list-load failure from empty')
 assert.strictEqual(client.includes('running'), true, 'marks running sessions')
 assert.strictEqual(client.includes('aria-modal'), true, 'dialog semantics')
@@ -68,6 +70,7 @@ for (const [locale, dict] of [['zh', zh], ['en', en]]) {
     'deleting', 'deletingOne', 'done', 'doneOne', 'partial',
     'running', 'runningHint', 'loadingTitle', 'loadError', 'stopWaiting', 'retryFailed',
     'reasonOrigin', 'reasonUnsupported', 'reasonOwned',
+    'reasonOpen',
   ]) {
     assert.strictEqual(typeof dict[key], 'string', `${locale} ${key}`)
   }

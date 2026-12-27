@@ -42,5 +42,6 @@
   "reasonOrigin": "子代理会话只能随创建它的会话一起删除",
   "reasonUnsupported": "当前会话存储后端不支持删除",
   "reasonOwned": "另一个进程正在使用这个会话",
+  "reasonOpen": "这个会话还在页面里开着，请先关闭再删除",
   "reasonUnknown": "未知错误"
 }

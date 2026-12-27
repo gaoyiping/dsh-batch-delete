@@ -15,6 +15,7 @@
  *
  *   - only sessions already listed as archived may be deleted;
  *   - a session whose projection cache still shows an open turn is skipped;
+ *   - a session still live in the store is reported as open, not deleted;
  *   - a failure on one session is reported per item and never aborts the
  *     remaining deletions.
  */
@@ -23,7 +24,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 export const name = 'dsh-batch-delete'
-export const inject = ['webServer', 'workspaceRegistry']
+export const inject = ['webServer', 'workspaceRegistry', 'sessions']
 
 const ROUTE_PATH = '/dsh-batch-delete/batch'
 const SESSION_ID = /^(?:session-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -194,6 +195,18 @@ async function deleteOne(ctx, home, sessionId) {
       sessionId,
       code: 'running',
       message: '这个对话还有未结束的回合，等它结束后再删',
+    }
+  }
+
+  // A session still live in the store is retained by an open page (or another
+  // holder); the native reservation would refuse it as owned. Name the
+  // actionable reason instead of the misleading cross-process one.
+  if (ctx.sessions.get(sessionId) !== undefined) {
+    return {
+      ok: false,
+      sessionId,
+      code: 'open',
+      message: '这个会话还在页面里开着，请先切换到别的对话（或关闭那个窗口）再删除',
     }
   }
 

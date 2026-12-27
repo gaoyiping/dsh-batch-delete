@@ -42,5 +42,6 @@
   "reasonOrigin": "A subagent session is deleted only with its creator",
   "reasonUnsupported": "The session storage backend cannot delete sessions",
   "reasonOwned": "Another process is using this session",
+  "reasonOpen": "This session is still open in a page; close it before deleting",
   "reasonUnknown": "Unknown error"
 }

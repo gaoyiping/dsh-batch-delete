@@ -13,6 +13,7 @@ const E = 'session-55555555-5555-4555-8555-555555555555'
 const F = 'session-66666666-6666-4666-8666-666666666666'
 const G = 'session-77777777-7777-4777-8777-777777777777'
 const H = 'session-88888888-8888-4888-8888-888888888888'
+const I = 'session-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const A_CHILD = 'session-99999999-9999-4999-8999-999999999999'
 
 const previousHome = process.env.DSH_HOME
@@ -74,9 +75,10 @@ try {
   await writeCache(B, {})
   await writeCache(C, { turnBoundary: { val: { openTurnStartSeq: 1 } } })
   await writeCache(D, {})
+  await writeCache(I, {})
   await mkdir(path.join(home, 'storages'), { recursive: true })
   await writeFile(path.join(home, 'storages', 'workspace.json'), JSON.stringify({
-    global: { archivedSessionIds: [A, B, C, E, F, G, H] },
+    global: { archivedSessionIds: [A, B, C, E, F, G, H, I] },
     workspaces: [],
   }))
 
@@ -124,6 +126,10 @@ try {
       },
     },
     workspaceRegistry: registry,
+    // I is still live in the store (retained by an open page).
+    sessions: {
+      get: (id) => (id === I ? { id } : undefined),
+    },
     emit(event, sessionId) {
       emitted.push([event, sessionId])
     },
@@ -137,12 +143,12 @@ try {
   const port = server.address().port
 
   try {
-    const first = await request(port, 'POST', '/dsh-batch-delete/batch', { sessionIds: [A, B, C, D, E, F, G, H] })
+    const first = await request(port, 'POST', '/dsh-batch-delete/batch', { sessionIds: [A, B, C, D, E, F, G, H, I] })
     assert.strictEqual(first.status, 200)
     assert.strictEqual(first.json.ok, true)
-    assert.strictEqual(first.json.requested, 8)
+    assert.strictEqual(first.json.requested, 9)
     assert.strictEqual(first.json.deleted, 3)
-    assert.strictEqual(first.json.failed, 5)
+    assert.strictEqual(first.json.failed, 6)
 
     const byId = new Map(first.json.results.map((item) => [item.sessionId, item]))
     assert.strictEqual(byId.get(A).ok, true)
@@ -163,6 +169,8 @@ try {
     assert.strictEqual(byId.get(G).code, 'running', 'release timeout maps to running')
     assert.strictEqual(byId.get(H).ok, false)
     assert.strictEqual(byId.get(H).code, 'owned')
+    assert.strictEqual(byId.get(I).ok, false)
+    assert.strictEqual(byId.get(I).code, 'open', 'live session reported as open, not owned')
 
     // The archive gate and the open-turn gate run before the native call.
     assert.deepStrictEqual(deletedCalls, [A, B, E, F, G, H])
