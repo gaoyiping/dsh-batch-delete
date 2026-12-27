@@ -27,6 +27,18 @@
       },
       "versions": [
         {
+          "version": "0.2.1",
+          "publishTimestamp": 1798363854,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/gaoyiping/dsh-batch-delete",
+            "commit": "13a908cf10bf1c64d221169e4d27c21d805862c6"
+          },
+          "engines": {
+            "dsh": "^0.4.0-rc.1"
+          }
+        },
+        {
           "version": "0.2.0",
           "publishTimestamp": 1798363162,
           "source": {
