@@ -25,6 +25,7 @@ assert.strictEqual(index.includes('intervalMinutes'), true, 'configurable interv
 assert.strictEqual(index.includes('setTimeout'), true, 'runs on a self-rescheduling timer')
 assert.strictEqual(index.includes('cleanArchived'), true, 'has a cleanup pass')
 assert.strictEqual(index.includes('sweepOrphanCaches'), true, 'sweeps orphan caches')
+assert.strictEqual(index.includes('api-session/removed'), true, 'announces removals so the sidebar drops rows')
 assert.strictEqual(index.includes('sidebar.footer.action'), false, 'no sidebar entry')
 assert.strictEqual(index.includes('webServer'), false, 'no manual host route')
 

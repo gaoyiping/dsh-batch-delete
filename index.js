@@ -15,6 +15,11 @@
  * search and query indexes clean themselves through the deletion's
  * `session-persistence/flush`; the only residue DSH leaves is the projection
  * cache, which this plugin sweeps for sessions that no longer exist.
+ *
+ * A cold deletion produces no `session/disposed`, so the Host emits no
+ * `api-session/removed` of its own; after each pass this plugin announces the
+ * gone members so connected pages drop the rows instead of keeping a ghost
+ * under "ungrouped".
  */
 import fsp from 'node:fs/promises'
 import os from 'node:os'
@@ -137,10 +142,12 @@ export async function cleanArchived(ctx, home) {
   let deleted = 0
   let skipped = 0
   let failed = 0
+  const removed = []
   for (const sessionId of archived) {
     try {
-      await registry.deleteSession(sessionId)
+      const ids = await registry.deleteSession(sessionId)
       deleted++
+      removed.push(...ids)
     } catch (error) {
       const name = error && error.name
       if (name === 'WorkspaceUnknownSessionError') {
@@ -151,6 +158,7 @@ export async function cleanArchived(ctx, home) {
           // A stale archived id is harmless once the row is gone.
         }
         deleted++
+        removed.push(sessionId)
       } else if (name === 'SessionAlreadyOwnedError' || name === 'WorkspaceSessionReleaseTimeoutError') {
         // Still held live; retry on the next pass.
         skipped++
@@ -158,6 +166,13 @@ export async function cleanArchived(ctx, home) {
         failed++
         ctx.logger?.warn?.(`dsh-batch-delete: cleanup failed for ${sessionId}: ${messageOf(error)}`)
       }
+    }
+  }
+  for (const id of removed) {
+    try {
+      ctx.emit('api-session/removed', id)
+    } catch (error) {
+      // Best effort; the next list refresh reconciles.
     }
   }
   const orphans = await sweepOrphanCaches(ctx, home)

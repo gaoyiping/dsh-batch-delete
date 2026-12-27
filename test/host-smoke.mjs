@@ -60,11 +60,12 @@ function makeRegistry({ live = [], gone = [] } = {}) {
   }
 }
 
-function makeCtx(registry, sessions = []) {
+function makeCtx(registry, sessions = [], emissions = []) {
   return {
     workspaceRegistry: registry,
     sessions: { list: () => sessions },
     logger: { info() {}, warn() {} },
+    emit(event, id) { emissions.push([event, id]) },
     effect(fn) {
       const dispose = fn()
       if (typeof dispose === 'function') disposers.push(dispose)
@@ -85,10 +86,12 @@ try {
   await writeCache(O)
   await setArchived([A, B, E])
   const pass = makeRegistry({ live: [B], gone: [E] })
-  const result = await cleanArchived(makeCtx(pass.registry, [{ id: B }]), home)
+  const emissions = []
+  const result = await cleanArchived(makeCtx(pass.registry, [{ id: B }], emissions), home)
   assert.deepStrictEqual(result, { archived: 3, deleted: 2, skipped: 1, failed: 0, orphans: 3 })
   assert.deepStrictEqual(pass.calls, [A, B, E])
   assert.deepStrictEqual(pass.unarchived, [E])
+  assert.deepStrictEqual(emissions, [['api-session/removed', A], ['api-session/removed', E]])
   assert.strictEqual(await exists(sessionDir(A)), false, 'cold archived session deleted')
   assert.strictEqual(await exists(sessionDir(B)), true, 'live archived session kept')
   assert.strictEqual(await exists(cacheFile(A)), false, 'orphan cache A swept')

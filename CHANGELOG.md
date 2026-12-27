@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+
+- 修复后台清理后侧栏“未分组”幽灵行：冷删除不产生 `session/disposed`，清理成功后由宿主补发 `api-session/removed`（含后代与已删项），连接页面立即掉行，无需刷新。
+
 ## 0.3.3
 
 - 修复设置“暂不可用”：宿主设置表单只暴露含 `volatile` 字段的 schema，将 `autoClean` / `intervalMinutes` 标记为 volatile。
